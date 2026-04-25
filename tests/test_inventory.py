@@ -8,7 +8,11 @@ def test_case_inventory_reaches_target_size() -> None:
     assert counts["compound"] >= 320
     assert counts["sentence_examples"] >= 100
     assert counts["negative"] >= 80
-    assert counts["total"] >= 640
+    assert counts["total"] >= 755
+
+
+def test_total_assertion_budget_stays_above_release_threshold() -> None:
+    assert inventory_counts()["total"] >= 755
 
 
 def test_surface_forms_do_not_conflict() -> None:

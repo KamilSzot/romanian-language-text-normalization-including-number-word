@@ -7,6 +7,7 @@ from tests.data.generators import (
     build_cardinal_under_thousand,
     strip_diacritics,
 )
+from tests.data.regressions import REGRESSION_SENTENCE_CASES
 
 AMBIGUOUS_ARTICLE_FORMS = {"un", "o"}
 
@@ -220,3 +221,8 @@ def test_no_diacritic_variants(text: str, expected: str) -> None:
 @pytest.mark.parametrize(("text", "expected"), HYPHEN_AND_SPACING_VARIANT_CASES)
 def test_hyphen_and_spacing_variants(text: str, expected: str) -> None:
     assert normalize_numbers(text) == expected
+
+
+@pytest.mark.parametrize("case", REGRESSION_SENTENCE_CASES)
+def test_regression_sentence_cases(case) -> None:
+    assert normalize_numbers(case.text) == case.expected

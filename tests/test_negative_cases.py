@@ -2,6 +2,7 @@ import pytest
 
 from romanian_normalization import normalize_numbers
 from tests.data.corpus import NEGATIVE_CASES
+from tests.data.regressions import REGRESSION_NEGATIVE_CASES
 
 SIMPLE_NEGATIVE_CASES = tuple(
     case for case in NEGATIVE_CASES if case.reason == "number stem embedded inside a longer token"
@@ -84,3 +85,8 @@ def test_partial_large_scale_matches_are_not_emitted(text: str) -> None:
 @pytest.mark.parametrize("text", AMBIGUOUS_WORD_CASES)
 def test_ambiguous_words_stay_unchanged(text: str) -> None:
     assert normalize_numbers(text) == text
+
+
+@pytest.mark.parametrize("case", REGRESSION_NEGATIVE_CASES)
+def test_regression_cases(case) -> None:
+    assert normalize_numbers(case.text) == case.text

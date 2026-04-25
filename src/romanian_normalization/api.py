@@ -8,8 +8,10 @@ from .tokenizer import tokenize
 def normalize_numbers(text: str) -> str:
     """Normalize Romanian number words to digits inside free text.
 
-    The placeholder implementation preserves text unchanged until the parsing
-    cards populate the lexicon and matching rules.
+    The result is intended for comparison-oriented normalization rather than
+    grammatical rewriting, so surrounding text is preserved as much as possible
+    and malformed number phrases are left unchanged when they cannot be parsed
+    safely.
     """
 
     if not isinstance(text, str):
