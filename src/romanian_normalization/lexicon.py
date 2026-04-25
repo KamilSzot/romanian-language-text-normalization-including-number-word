@@ -124,6 +124,9 @@ _COMPOUND_ORDINAL_UNIT_FORMS_FEM: dict[int, str] = {
     8: "opta",
     9: "noua",
 }
+_LARGE_SCALE_ORDINAL_FORMS: dict[int, tuple[str, ...]] = {
+    1_000_000: ("al milionulea", "a miliona"),
+}
 
 _FUTURE_NUMBER_COMPONENTS = {
     "al",
@@ -208,6 +211,14 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
         value=1,
         kind="ordinal",
     )
+
+    for value, surfaces in _LARGE_SCALE_ORDINAL_FORMS.items():
+        for surface in surfaces:
+            lexicon[normalize_surface(surface)] = LexiconEntry(
+                surface=surface,
+                value=value,
+                kind="ordinal",
+            )
 
     return lexicon
 

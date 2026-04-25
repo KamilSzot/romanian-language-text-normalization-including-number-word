@@ -12,6 +12,28 @@ INVALID_CONNECTOR_CASES = tuple(
 MALFORMED_SCALE_ORDER_CASES = tuple(
     case for case in NEGATIVE_CASES if case.reason == "malformed scale ordering"
 )
+PARTIAL_LARGE_SCALE_MATCH_CASES = (
+    "milion mii",
+    "doua sute milioane",
+    "un milion de de mii",
+    "un milion doua sute de",
+    "un milion si mii",
+    "doua milioane milioane",
+    "doua milioane de de",
+    "doua milioane si",
+    "noua milioane de mii",
+    "o mie milioane",
+    "o suta milioane",
+    "douazeci de milioane mii",
+    "un milion doua sute de mii mii",
+    "doua milioane o mie mii",
+    "un milion o suta mie",
+    "milion doua sute",
+    "milioane doua sute",
+    "un milion de milioane",
+    "doua milioane de mii trei",
+    "un milion mii cinci",
+)
 
 
 @pytest.mark.parametrize("case", SIMPLE_NEGATIVE_CASES)
@@ -27,3 +49,8 @@ def test_invalid_connector_patterns_are_ignored(case) -> None:
 @pytest.mark.parametrize("case", MALFORMED_SCALE_ORDER_CASES)
 def test_invalid_scale_ordering_is_ignored(case) -> None:
     assert normalize_numbers(case.text) == case.text
+
+
+@pytest.mark.parametrize("text", PARTIAL_LARGE_SCALE_MATCH_CASES)
+def test_partial_large_scale_matches_are_not_emitted(text: str) -> None:
+    assert normalize_numbers(text) == text

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .lexicon import (
-    AMBIGUOUS_CARDINAL_ONE_VALUES,
     CARDINAL_VALUES,
     COMPOUND_CARDINAL_UNIT_VALUES,
     COMPOUND_ORDINAL_UNIT_VALUES_FEM,
@@ -19,12 +18,17 @@ from .lexicon import (
 )
 from .tokenizer import Token
 
-_COMPOUND_MAX_WORDS = 12
+_COMPOUND_MAX_WORDS = 20
 _HUNDRED_SINGULAR = "suta"
 _HUNDRED_PLURAL = "sute"
 _THOUSAND_SINGULAR = "mie"
 _THOUSAND_PLURAL = "mii"
 _THOUSAND_CONNECTOR = "de"
+_MILLION_SINGULAR = "milion"
+_MILLION_PLURAL = "milioane"
+_ONE_HUNDRED_FORMS = frozenset({"o"})
+_ONE_THOUSAND_FORMS = frozenset({"o"})
+_ONE_MILLION_FORMS = frozenset({"un"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,14 +178,14 @@ def _parse_cardinal_words(words: Sequence[str]) -> int | None:
     if not words:
         return None
 
-    thousands = _parse_thousands(words, 0)
-    if thousands is not None:
-        thousands_value, index = thousands
-        total = thousands_value * 1000
+    millions = _parse_millions(words, 0)
+    if millions is not None:
+        millions_value, index = millions
+        total = millions_value * 1_000_000
         if index == len(words):
             return total
 
-        tail = _parse_under_thousand(words, index)
+        tail = _parse_below_million(words, index)
         if tail is None:
             return None
 
@@ -191,20 +195,63 @@ def _parse_cardinal_words(words: Sequence[str]) -> int | None:
 
         return total + tail_value
 
-    under_thousand = _parse_under_thousand(words, 0)
-    if under_thousand is None:
+    below_million = _parse_below_million(words, 0)
+    if below_million is None:
         return None
 
-    value, index = under_thousand
+    value, index = below_million
     if index != len(words):
         return None
 
     return value
 
 
+def _parse_millions(words: Sequence[str], start: int) -> tuple[int, int] | None:
+    return _parse_named_scale(
+        words,
+        start,
+        singular=_MILLION_SINGULAR,
+        plural=_MILLION_PLURAL,
+        singular_one_forms=_ONE_MILLION_FORMS,
+    )
+
+
+def _parse_below_million(words: Sequence[str], start: int) -> tuple[int, int] | None:
+    thousands = _parse_thousands(words, start)
+    if thousands is not None:
+        thousands_value, index = thousands
+        total = thousands_value * 1000
+
+        tail = _parse_under_thousand(words, index)
+        if tail is None:
+            return total, index
+
+        tail_value, tail_index = tail
+        return total + tail_value, tail_index
+
+    return _parse_under_thousand(words, start)
+
+
 def _parse_thousands(words: Sequence[str], start: int) -> tuple[int, int] | None:
-    if start + 1 < len(words) and words[start] in AMBIGUOUS_CARDINAL_ONE_VALUES:
-        if words[start + 1] == _THOUSAND_SINGULAR:
+    return _parse_named_scale(
+        words,
+        start,
+        singular=_THOUSAND_SINGULAR,
+        plural=_THOUSAND_PLURAL,
+        singular_one_forms=_ONE_THOUSAND_FORMS,
+    )
+
+
+def _parse_named_scale(
+    words: Sequence[str],
+    start: int,
+    *,
+    singular: str,
+    plural: str,
+    singular_one_forms: frozenset[str],
+) -> tuple[int, int] | None:
+    if start + 1 < len(words) and words[start] in singular_one_forms:
+        if words[start + 1] == singular:
             return 1, start + 2
 
     head = _parse_under_thousand(words, start)
@@ -212,14 +259,14 @@ def _parse_thousands(words: Sequence[str], start: int) -> tuple[int, int] | None
         return None
 
     head_value, index = head
-    if index < len(words) and words[index] == _THOUSAND_PLURAL and head_value >= 2:
+    if index < len(words) and words[index] == plural and 2 <= head_value < 20:
         return head_value, index + 1
 
     if (
         index + 1 < len(words)
         and words[index] == _THOUSAND_CONNECTOR
-        and words[index + 1] == _THOUSAND_PLURAL
-        and head_value >= 2
+        and words[index + 1] == plural
+        and head_value >= 20
     ):
         return head_value, index + 2
 
@@ -230,7 +277,7 @@ def _parse_under_thousand(words: Sequence[str], start: int) -> tuple[int, int] |
     if start >= len(words):
         return None
 
-    if start + 1 < len(words) and words[start] in AMBIGUOUS_CARDINAL_ONE_VALUES:
+    if start + 1 < len(words) and words[start] in _ONE_HUNDRED_FORMS:
         if words[start + 1] == _HUNDRED_SINGULAR:
             value = 100
             index = start + 2
