@@ -6,6 +6,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .lexicon import (
+    AMBIGUOUS_CARDINAL_ONE_VALUES,
+    CARDINAL_VALUES,
     COMPOUND_CARDINAL_UNIT_VALUES,
     COMPOUND_ORDINAL_UNIT_VALUES_FEM,
     COMPOUND_ORDINAL_UNIT_VALUES_MASC,
@@ -17,7 +19,12 @@ from .lexicon import (
 )
 from .tokenizer import Token
 
-_COMPOUND_MAX_WORDS = 4
+_COMPOUND_MAX_WORDS = 12
+_HUNDRED_SINGULAR = "suta"
+_HUNDRED_PLURAL = "sute"
+_THOUSAND_SINGULAR = "mie"
+_THOUSAND_PLURAL = "mii"
+_THOUSAND_CONNECTOR = "de"
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,25 +124,9 @@ def _match_compound_number(
 ) -> tuple[NumberSpan, int] | None:
     normalized_words = [normalize_surface(word) for word in words]
 
-    if normalized_words and normalized_words[0] in TENS_VALUES:
-        tens_value = TENS_VALUES[normalized_words[0]]
-        match = _build_match(tokens, start_index, word_indexes, 1, tens_value)
-
-        if (
-            len(normalized_words) >= 3
-            and normalized_words[1] == "si"
-            and normalized_words[2] in COMPOUND_CARDINAL_UNIT_VALUES
-        ):
-            match = _build_match(
-                tokens,
-                start_index,
-                word_indexes,
-                3,
-                tens_value + COMPOUND_CARDINAL_UNIT_VALUES[normalized_words[2]],
-            )
-
-        if match is not None:
-            return match
+    cardinal_match = _match_cardinal_number(tokens, start_index, normalized_words, word_indexes)
+    if cardinal_match is not None:
+        return cardinal_match
 
     if (
         len(normalized_words) >= 4
@@ -157,6 +148,132 @@ def _match_compound_number(
                 4,
                 TENS_VALUES[normalized_words[1]] + unit_value,
             )
+
+    return None
+
+
+def _match_cardinal_number(
+    tokens: Sequence[Token],
+    start_index: int,
+    normalized_words: Sequence[str],
+    word_indexes: Sequence[int],
+) -> tuple[NumberSpan, int] | None:
+    for length in range(len(normalized_words), 0, -1):
+        value = _parse_cardinal_words(normalized_words[:length])
+        if value is None:
+            continue
+
+        match = _build_match(tokens, start_index, word_indexes, length, value)
+        if match is not None:
+            return match
+
+    return None
+
+
+def _parse_cardinal_words(words: Sequence[str]) -> int | None:
+    if not words:
+        return None
+
+    thousands = _parse_thousands(words, 0)
+    if thousands is not None:
+        thousands_value, index = thousands
+        total = thousands_value * 1000
+        if index == len(words):
+            return total
+
+        tail = _parse_under_thousand(words, index)
+        if tail is None:
+            return None
+
+        tail_value, tail_index = tail
+        if tail_index != len(words):
+            return None
+
+        return total + tail_value
+
+    under_thousand = _parse_under_thousand(words, 0)
+    if under_thousand is None:
+        return None
+
+    value, index = under_thousand
+    if index != len(words):
+        return None
+
+    return value
+
+
+def _parse_thousands(words: Sequence[str], start: int) -> tuple[int, int] | None:
+    if start + 1 < len(words) and words[start] in AMBIGUOUS_CARDINAL_ONE_VALUES:
+        if words[start + 1] == _THOUSAND_SINGULAR:
+            return 1, start + 2
+
+    head = _parse_under_thousand(words, start)
+    if head is None:
+        return None
+
+    head_value, index = head
+    if index < len(words) and words[index] == _THOUSAND_PLURAL and head_value >= 2:
+        return head_value, index + 1
+
+    if (
+        index + 1 < len(words)
+        and words[index] == _THOUSAND_CONNECTOR
+        and words[index + 1] == _THOUSAND_PLURAL
+        and head_value >= 2
+    ):
+        return head_value, index + 2
+
+    return None
+
+
+def _parse_under_thousand(words: Sequence[str], start: int) -> tuple[int, int] | None:
+    if start >= len(words):
+        return None
+
+    if start + 1 < len(words) and words[start] in AMBIGUOUS_CARDINAL_ONE_VALUES:
+        if words[start + 1] == _HUNDRED_SINGULAR:
+            value = 100
+            index = start + 2
+            tail = _parse_under_hundred(words, index)
+            if tail is not None:
+                tail_value, tail_index = tail
+                value += tail_value
+                index = tail_index
+            return value, index
+
+    if start + 1 < len(words) and words[start + 1] == _HUNDRED_PLURAL:
+        multiplier = COMPOUND_CARDINAL_UNIT_VALUES.get(words[start])
+        if multiplier is not None and 2 <= multiplier <= 9:
+            value = multiplier * 100
+            index = start + 2
+            tail = _parse_under_hundred(words, index)
+            if tail is not None:
+                tail_value, tail_index = tail
+                value += tail_value
+                index = tail_index
+            return value, index
+
+    return _parse_under_hundred(words, start)
+
+
+def _parse_under_hundred(words: Sequence[str], start: int) -> tuple[int, int] | None:
+    if start >= len(words):
+        return None
+
+    tens_value = TENS_VALUES.get(words[start])
+    if tens_value is not None:
+        if (
+            start + 2 < len(words)
+            and words[start + 1] == "si"
+            and words[start + 2] in COMPOUND_CARDINAL_UNIT_VALUES
+        ):
+            return tens_value + COMPOUND_CARDINAL_UNIT_VALUES[words[start + 2]], start + 3
+
+        return tens_value, start + 1
+
+    cardinal_value = CARDINAL_VALUES.get(words[start])
+    if cardinal_value is not None:
+        return cardinal_value, start + 1
 
     return None
 

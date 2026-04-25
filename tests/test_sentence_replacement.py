@@ -17,6 +17,11 @@ COMPOUND_PUNCTUATION_CASES = tuple(
     for case in COMPOUND_CASES
     if 20 <= case.value <= 99 and case.case_kind in {"cardinal", "ordinal"}
 )[:24]
+HUNDREDS_AND_THOUSANDS_SENTENCE_CASES = tuple(
+    case
+    for case in COMPOUND_CASES
+    if case.case_kind == "cardinal" and (100 <= case.value <= 999 or 1_000 <= case.value <= 99_999)
+)[:32]
 
 
 @pytest.mark.parametrize("case", SIMPLE_SENTENCE_CASES)
@@ -27,3 +32,10 @@ def test_simple_forms_inside_sentences(case) -> None:
 @pytest.mark.parametrize("case", COMPOUND_PUNCTUATION_CASES)
 def test_compound_forms_preserve_punctuation(case) -> None:
     assert normalize_numbers(f"({case.surface}),") == f"({case.value}),"
+
+
+@pytest.mark.parametrize("case", HUNDREDS_AND_THOUSANDS_SENTENCE_CASES)
+def test_hundreds_and_thousands_inside_sentences(case) -> None:
+    assert normalize_numbers(f"am vazut {case.surface} exemple ieri") == (
+        f"am vazut {case.value} exemple ieri"
+    )

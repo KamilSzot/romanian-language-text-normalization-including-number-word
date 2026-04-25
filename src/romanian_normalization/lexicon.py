@@ -230,9 +230,17 @@ COMPOUND_ORDINAL_UNIT_VALUES_FEM = {
     normalize_surface(surface): value
     for value, surface in _COMPOUND_ORDINAL_UNIT_FORMS_FEM.items()
 }
+CARDINAL_VALUES = {
+    normalize_surface(surface): value
+    for value, surfaces in _CARDINAL_FORMS.items()
+    for surface in surfaces
+}
+AMBIGUOUS_CARDINAL_ONE_VALUES = frozenset({"o", "un"})
 NUMBER_SEQUENCE_TOKENS = frozenset(
     {
         *ROMANIAN_NUMBER_LEXICON.keys(),
+        *CARDINAL_VALUES.keys(),
+        *AMBIGUOUS_CARDINAL_ONE_VALUES,
         *TENS_VALUES.keys(),
         *COMPOUND_CARDINAL_UNIT_VALUES.keys(),
         *COMPOUND_ORDINAL_UNIT_VALUES_MASC.keys(),
