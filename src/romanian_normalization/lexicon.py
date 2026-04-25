@@ -37,6 +37,16 @@ _CARDINAL_FORMS: dict[int, tuple[str, ...]] = {
     18: ("optsprezece",),
     19: ("nouasprezece",),
 }
+_TENS_FORMS: dict[int, str] = {
+    20: "douazeci",
+    30: "treizeci",
+    40: "patruzeci",
+    50: "cincizeci",
+    60: "saizeci",
+    70: "saptezeci",
+    80: "optzeci",
+    90: "nouazeci",
+}
 
 _ORDINAL_BARE_MASC: dict[int, str] = {
     1: "primul",
@@ -80,6 +90,39 @@ _ORDINAL_BARE_FEM: dict[int, str] = {
     17: "saptesprezecea",
     18: "optsprezecea",
     19: "nouasprezecea",
+}
+_COMPOUND_CARDINAL_UNIT_FORMS: dict[int, tuple[str, ...]] = {
+    1: ("unu", "una"),
+    2: ("doi", "doua"),
+    3: ("trei",),
+    4: ("patru",),
+    5: ("cinci",),
+    6: ("sase",),
+    7: ("sapte",),
+    8: ("opt",),
+    9: ("noua",),
+}
+_COMPOUND_ORDINAL_UNIT_FORMS_MASC: dict[int, str] = {
+    1: "unulea",
+    2: "doilea",
+    3: "treilea",
+    4: "patrulea",
+    5: "cincilea",
+    6: "saselea",
+    7: "saptelea",
+    8: "optulea",
+    9: "noualea",
+}
+_COMPOUND_ORDINAL_UNIT_FORMS_FEM: dict[int, str] = {
+    1: "una",
+    2: "doua",
+    3: "treia",
+    4: "patra",
+    5: "cincea",
+    6: "sasea",
+    7: "saptea",
+    8: "opta",
+    9: "noua",
 }
 
 _FUTURE_NUMBER_COMPONENTS = {
@@ -125,6 +168,13 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
                 kind="cardinal",
             )
 
+    for value, surface in _TENS_FORMS.items():
+        lexicon[normalize_surface(surface)] = LexiconEntry(
+            surface=surface,
+            value=value,
+            kind="cardinal",
+        )
+
     for value, surface in _ORDINAL_BARE_MASC.items():
         lexicon[normalize_surface(surface)] = LexiconEntry(
             surface=surface,
@@ -164,9 +214,29 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
 
 ROMANIAN_NUMBER_LEXICON = _build_lexicon()
 MAX_SURFACE_WORDS = max(surface.count(" ") + 1 for surface in ROMANIAN_NUMBER_LEXICON)
+TENS_VALUES = {
+    normalize_surface(surface): value for value, surface in _TENS_FORMS.items()
+}
+COMPOUND_CARDINAL_UNIT_VALUES = {
+    normalize_surface(surface): value
+    for value, surfaces in _COMPOUND_CARDINAL_UNIT_FORMS.items()
+    for surface in surfaces
+}
+COMPOUND_ORDINAL_UNIT_VALUES_MASC = {
+    normalize_surface(surface): value
+    for value, surface in _COMPOUND_ORDINAL_UNIT_FORMS_MASC.items()
+}
+COMPOUND_ORDINAL_UNIT_VALUES_FEM = {
+    normalize_surface(surface): value
+    for value, surface in _COMPOUND_ORDINAL_UNIT_FORMS_FEM.items()
+}
 NUMBER_SEQUENCE_TOKENS = frozenset(
     {
         *ROMANIAN_NUMBER_LEXICON.keys(),
+        *TENS_VALUES.keys(),
+        *COMPOUND_CARDINAL_UNIT_VALUES.keys(),
+        *COMPOUND_ORDINAL_UNIT_VALUES_MASC.keys(),
+        *COMPOUND_ORDINAL_UNIT_VALUES_FEM.keys(),
         *_FUTURE_NUMBER_COMPONENTS,
     }
 )
