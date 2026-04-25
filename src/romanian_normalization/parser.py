@@ -66,8 +66,7 @@ def _match_simple_number(
     if not _is_word_token(tokens[start_index]):
         return None
 
-    previous_word = _previous_word_token(tokens, start_index)
-    if previous_word is not None and is_number_component(previous_word.text):
+    if not _can_start_number_span(tokens, start_index):
         return None
 
     words: list[str] = []
@@ -103,19 +102,9 @@ def _match_simple_number(
         if entry is None:
             continue
 
-        end_index = word_indexes[length - 1]
-        next_word = _next_word_token(tokens, end_index)
-        if next_word is not None and is_number_component(next_word.text):
-            continue
-
-        return (
-            NumberSpan(
-                start=tokens[start_index].start,
-                end=tokens[end_index].end,
-                value=entry.value,
-            ),
-            end_index + 1,
-        )
+        match = _build_match(tokens, start_index, word_indexes, length, entry.value)
+        if match is not None:
+            return match
 
     return None
 
@@ -333,8 +322,7 @@ def _build_match(
     value: int,
 ) -> tuple[NumberSpan, int] | None:
     end_index = word_indexes[length - 1]
-    next_word = _next_word_token(tokens, end_index)
-    if next_word is not None and is_number_component(next_word.text):
+    if not _can_end_number_span(tokens, start_index, end_index):
         return None
 
     return (
@@ -351,23 +339,112 @@ def _is_word_token(token: Token) -> bool:
     return token.text.isalpha()
 
 
-def _previous_word_token(tokens: Sequence[Token], index: int) -> Token | None:
-    for cursor in range(index - 1, -1, -1):
+def _can_start_number_span(tokens: Sequence[Token], start_index: int) -> bool:
+    previous_words = _collect_previous_word_sequence(tokens, start_index)
+    if not previous_words:
+        return True
+
+    if any(not is_number_component(word) for word in previous_words):
+        return True
+
+    last_word = previous_words[-1]
+    prefix = previous_words[:-1]
+    context_token = _previous_context_token(tokens, start_index)
+
+    if last_word == "si":
+        if prefix:
+            return _is_complete_number_phrase(prefix) and context_token is not None
+        return context_token is not None and _is_digit_token(context_token)
+
+    if last_word == "de":
+        return not prefix or not _is_complete_number_phrase(prefix)
+
+    return False
+
+
+def _can_end_number_span(
+    tokens: Sequence[Token],
+    start_index: int,
+    end_index: int,
+) -> bool:
+    next_index = _next_significant_index(tokens, end_index)
+    if next_index is None:
+        return True
+
+    next_token = tokens[next_index]
+    if not _is_word_token(next_token):
+        return True
+
+    next_word = normalize_surface(next_token.text)
+    if not is_number_component(next_word):
+        return True
+
+    if next_word == "de":
+        after_de_index = _next_significant_index(tokens, next_index)
+        if after_de_index is None:
+            return False
+
+        after_de_token = tokens[after_de_index]
+        if not _is_word_token(after_de_token):
+            return False
+
+        return not is_number_component(normalize_surface(after_de_token.text))
+
+    if next_word == "si":
+        if _previous_context_token(tokens, start_index) is None:
+            return False
+
+        after_si_index = _next_significant_index(tokens, next_index)
+        if after_si_index is None or not _is_word_token(tokens[after_si_index]):
+            return False
+
+        return _match_simple_number(tokens, after_si_index) is not None
+
+    return False
+
+
+def _collect_previous_word_sequence(tokens: Sequence[Token], start_index: int) -> tuple[str, ...]:
+    words: list[str] = []
+
+    for cursor in range(start_index - 1, -1, -1):
         token = tokens[cursor]
         if token.text.isspace():
             continue
-        if _is_word_token(token):
+        if not _is_word_token(token):
+            break
+        words.append(normalize_surface(token.text))
+
+    words.reverse()
+    return tuple(words)
+
+
+def _is_complete_number_phrase(words: Sequence[str]) -> bool:
+    if not words:
+        return False
+
+    surface = " ".join(words)
+    if lookup(surface) is not None:
+        return True
+
+    return _parse_cardinal_words(words) is not None
+
+
+def _previous_context_token(tokens: Sequence[Token], start_index: int) -> Token | None:
+    for cursor in range(start_index - 1, -1, -1):
+        token = tokens[cursor]
+        if token.text.isspace():
+            continue
+        if not _is_word_token(token):
             return token
-        return None
     return None
 
 
-def _next_word_token(tokens: Sequence[Token], index: int) -> Token | None:
+def _next_significant_index(tokens: Sequence[Token], index: int) -> int | None:
     for cursor in range(index + 1, len(tokens)):
-        token = tokens[cursor]
-        if token.text.isspace():
-            continue
-        if _is_word_token(token):
-            return token
-        return None
+        if not tokens[cursor].text.isspace():
+            return cursor
     return None
+
+
+def _is_digit_token(token: Token) -> bool:
+    return token.text.isdigit()
