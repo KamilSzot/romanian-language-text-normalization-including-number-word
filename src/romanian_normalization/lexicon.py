@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import unicodedata
 
 
 @dataclass(frozen=True, slots=True)
@@ -14,10 +15,170 @@ class LexiconEntry:
     kind: str
 
 
-ROMANIAN_NUMBER_LEXICON: dict[str, LexiconEntry] = {}
+_CARDINAL_FORMS: dict[int, tuple[str, ...]] = {
+    0: ("zero",),
+    1: ("unu", "una"),
+    2: ("doi", "doua"),
+    3: ("trei",),
+    4: ("patru",),
+    5: ("cinci",),
+    6: ("sase",),
+    7: ("sapte",),
+    8: ("opt",),
+    9: ("noua",),
+    10: ("zece",),
+    11: ("unsprezece",),
+    12: ("doisprezece", "douasprezece"),
+    13: ("treisprezece",),
+    14: ("paisprezece",),
+    15: ("cincisprezece",),
+    16: ("saisprezece",),
+    17: ("saptesprezece",),
+    18: ("optsprezece",),
+    19: ("nouasprezece",),
+}
+
+_ORDINAL_BARE_MASC: dict[int, str] = {
+    1: "primul",
+    2: "doilea",
+    3: "treilea",
+    4: "patrulea",
+    5: "cincilea",
+    6: "saselea",
+    7: "saptelea",
+    8: "optulea",
+    9: "noualea",
+    10: "zecelea",
+    11: "unsprezecelea",
+    12: "douasprezecelea",
+    13: "treisprezecelea",
+    14: "paisprezecelea",
+    15: "cincisprezecelea",
+    16: "saisprezecelea",
+    17: "saptesprezecelea",
+    18: "optsprezecelea",
+    19: "nouasprezecelea",
+}
+
+_ORDINAL_BARE_FEM: dict[int, str] = {
+    1: "prima",
+    2: "doua",
+    3: "treia",
+    4: "patra",
+    5: "cincea",
+    6: "sasea",
+    7: "saptea",
+    8: "opta",
+    9: "noua",
+    10: "zecea",
+    11: "unsprezecea",
+    12: "douasprezecea",
+    13: "treisprezecea",
+    14: "paisprezecea",
+    15: "cincisprezecea",
+    16: "saisprezecea",
+    17: "saptesprezecea",
+    18: "optsprezecea",
+    19: "nouasprezecea",
+}
+
+_FUTURE_NUMBER_COMPONENTS = {
+    "al",
+    "a",
+    "si",
+    "de",
+    "douazeci",
+    "treizeci",
+    "patruzeci",
+    "cincizeci",
+    "saizeci",
+    "saptezeci",
+    "optzeci",
+    "nouazeci",
+    "suta",
+    "sute",
+    "mie",
+    "mii",
+    "milion",
+    "milioane",
+    "miliard",
+    "miliarde",
+}
+
+
+def normalize_surface(surface: str) -> str:
+    """Normalize a surface form for lexicon lookup."""
+
+    collapsed = " ".join(surface.casefold().split())
+    normalized = unicodedata.normalize("NFKD", collapsed)
+    return "".join(char for char in normalized if not unicodedata.combining(char))
+
+
+def _build_lexicon() -> dict[str, LexiconEntry]:
+    lexicon: dict[str, LexiconEntry] = {}
+
+    for value, surfaces in _CARDINAL_FORMS.items():
+        for surface in surfaces:
+            lexicon[normalize_surface(surface)] = LexiconEntry(
+                surface=surface,
+                value=value,
+                kind="cardinal",
+            )
+
+    for value, surface in _ORDINAL_BARE_MASC.items():
+        lexicon[normalize_surface(surface)] = LexiconEntry(
+            surface=surface,
+            value=value,
+            kind="ordinal",
+        )
+        if value != 1:
+            phrase = f"al {surface}"
+            lexicon[normalize_surface(phrase)] = LexiconEntry(
+                surface=phrase,
+                value=value,
+                kind="ordinal",
+            )
+
+    for value, surface in _ORDINAL_BARE_FEM.items():
+        lexicon[normalize_surface(surface)] = LexiconEntry(
+            surface=surface,
+            value=value,
+            kind="ordinal",
+        )
+        if value != 1:
+            phrase = f"a {surface}"
+            lexicon[normalize_surface(phrase)] = LexiconEntry(
+                surface=phrase,
+                value=value,
+                kind="ordinal",
+            )
+
+    lexicon[normalize_surface("intai")] = LexiconEntry(
+        surface="intai",
+        value=1,
+        kind="ordinal",
+    )
+
+    return lexicon
+
+
+ROMANIAN_NUMBER_LEXICON = _build_lexicon()
+MAX_SURFACE_WORDS = max(surface.count(" ") + 1 for surface in ROMANIAN_NUMBER_LEXICON)
+NUMBER_SEQUENCE_TOKENS = frozenset(
+    {
+        *ROMANIAN_NUMBER_LEXICON.keys(),
+        *_FUTURE_NUMBER_COMPONENTS,
+    }
+)
 
 
 def lookup(surface: str) -> LexiconEntry | None:
     """Return metadata for a normalized token surface, if any."""
 
-    return ROMANIAN_NUMBER_LEXICON.get(surface.casefold())
+    return ROMANIAN_NUMBER_LEXICON.get(normalize_surface(surface))
+
+
+def is_number_component(surface: str) -> bool:
+    """Return whether a token can participate in a number phrase."""
+
+    return normalize_surface(surface) in NUMBER_SEQUENCE_TOKENS
