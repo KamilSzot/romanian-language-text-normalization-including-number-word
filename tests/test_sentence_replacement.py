@@ -2,6 +2,11 @@ import pytest
 
 from romanian_normalization import normalize_numbers
 from tests.data.corpus import COMPOUND_CASES, SENTENCE_CASES
+from tests.data.generators import (
+    build_cardinal_under_hundred,
+    build_cardinal_under_thousand,
+    strip_diacritics,
+)
 
 AMBIGUOUS_ARTICLE_FORMS = {"un", "o"}
 
@@ -76,6 +81,86 @@ MULTI_SPAN_SENTENCE_CASES = (
 )
 
 
+def _build_no_diacritic_variant_cases() -> tuple[tuple[str, str], ...]:
+    cases: list[tuple[str, str]] = []
+    values = list(range(6, 100)) + [
+        106,
+        107,
+        116,
+        117,
+        119,
+        120,
+        121,
+        122,
+        126,
+        127,
+        129,
+        206,
+        207,
+        216,
+        217,
+        219,
+        260,
+        261,
+        270,
+        271,
+        290,
+        291,
+    ]
+
+    for value in values:
+        surface = (
+            build_cardinal_under_hundred(value)
+            if value < 100
+            else build_cardinal_under_thousand(value)
+        )
+        ascii_surface = strip_diacritics(surface)
+        if ascii_surface == surface:
+            continue
+        cases.append(
+            (f"am notat {ascii_surface} exemple astazi", f"am notat {value} exemple astazi")
+        )
+
+    return tuple(cases)
+
+
+def _hyphenate_number_phrase(surface: str) -> str:
+    return strip_diacritics(surface).replace(" si ", "-si-").replace(" de ", "-de-")
+
+
+def _build_hyphen_and_spacing_variant_cases() -> tuple[tuple[str, str], ...]:
+    cases = [
+        (
+            f"am notat {_hyphenate_number_phrase(build_cardinal_under_hundred(value))} exemple",
+            f"am notat {value} exemple",
+        )
+        for value in (
+            *range(21, 30),
+            *range(31, 40),
+            *range(61, 70),
+            *range(91, 100),
+        )
+    ]
+    cases.extend(
+        (
+            ("traseul cel de-al treilea apare in plan", "traseul cel 3 apare in plan"),
+            ("eticheta cea de-a doua apare in lista", "eticheta cea 2 apare in lista"),
+            ("segmentul de-al saselea ramane marcat", "segmentul 6 ramane marcat"),
+            ("pozitia de-a saptea ramane valida", "pozitia 7 ramane valida"),
+            ("traseul cel de al patrulea apare in plan", "traseul cel 4 apare in plan"),
+            ("eticheta cea de a cincea apare in lista", "eticheta cea 5 apare in lista"),
+        )
+    )
+    return tuple(cases)
+
+
+NO_DIACRITIC_VARIANT_CASES = _build_no_diacritic_variant_cases()
+HYPHEN_AND_SPACING_VARIANT_CASES = _build_hyphen_and_spacing_variant_cases()
+
+if len(NO_DIACRITIC_VARIANT_CASES) + len(HYPHEN_AND_SPACING_VARIANT_CASES) < 80:
+    raise AssertionError("orthography variant suites must cover at least 80 positive cases")
+
+
 @pytest.mark.parametrize("case", SIMPLE_SENTENCE_CASES)
 def test_simple_forms_inside_sentences(case) -> None:
     assert normalize_numbers(case.text) == case.expected
@@ -125,3 +210,13 @@ def test_multiple_number_spans_in_one_sentence(text: str, expected: str) -> None
 @pytest.mark.parametrize(("text", "expected"), MULTI_SPAN_SENTENCE_CASES[:4])
 def test_sentence_replacement_is_deterministic(text: str, expected: str) -> None:
     assert normalize_numbers(normalize_numbers(text)) == expected
+
+
+@pytest.mark.parametrize(("text", "expected"), NO_DIACRITIC_VARIANT_CASES)
+def test_no_diacritic_variants(text: str, expected: str) -> None:
+    assert normalize_numbers(text) == expected
+
+
+@pytest.mark.parametrize(("text", "expected"), HYPHEN_AND_SPACING_VARIANT_CASES)
+def test_hyphen_and_spacing_variants(text: str, expected: str) -> None:
+    assert normalize_numbers(text) == expected

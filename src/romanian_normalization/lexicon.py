@@ -191,6 +191,12 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
                 value=value,
                 kind="ordinal",
             )
+            de_phrase = f"de {phrase}"
+            lexicon[normalize_surface(de_phrase)] = LexiconEntry(
+                surface=de_phrase,
+                value=value,
+                kind="ordinal",
+            )
 
     for value, surface in _ORDINAL_BARE_FEM.items():
         lexicon[normalize_surface(surface)] = LexiconEntry(
@@ -202,6 +208,12 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
             phrase = f"a {surface}"
             lexicon[normalize_surface(phrase)] = LexiconEntry(
                 surface=phrase,
+                value=value,
+                kind="ordinal",
+            )
+            de_phrase = f"de {phrase}"
+            lexicon[normalize_surface(de_phrase)] = LexiconEntry(
+                surface=de_phrase,
                 value=value,
                 kind="ordinal",
             )
@@ -219,6 +231,13 @@ def _build_lexicon() -> dict[str, LexiconEntry]:
                 value=value,
                 kind="ordinal",
             )
+            if surface.startswith(("al ", "a ")):
+                de_surface = f"de {surface}"
+                lexicon[normalize_surface(de_surface)] = LexiconEntry(
+                    surface=de_surface,
+                    value=value,
+                    kind="ordinal",
+                )
 
     return lexicon
 

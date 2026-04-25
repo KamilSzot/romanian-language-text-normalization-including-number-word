@@ -34,6 +34,31 @@ PARTIAL_LARGE_SCALE_MATCH_CASES = (
     "doua milioane de mii trei",
     "un milion mii cinci",
 )
+AMBIGUOUS_WORD_CASES = tuple(
+    f"{prefix}-{surface}"
+    for prefix in (
+        "anti",
+        "pseudo",
+        "extra",
+        "neo",
+        "capitol",
+        "model",
+        "lotul",
+        "cod",
+    )
+    for surface in (
+        "trei",
+        "patru",
+        "cinci",
+        "sase",
+        "sapte",
+        "opt",
+        "noua",
+        "zece",
+        "prima",
+        "doilea",
+    )
+)
 
 
 @pytest.mark.parametrize("case", SIMPLE_NEGATIVE_CASES)
@@ -53,4 +78,9 @@ def test_invalid_scale_ordering_is_ignored(case) -> None:
 
 @pytest.mark.parametrize("text", PARTIAL_LARGE_SCALE_MATCH_CASES)
 def test_partial_large_scale_matches_are_not_emitted(text: str) -> None:
+    assert normalize_numbers(text) == text
+
+
+@pytest.mark.parametrize("text", AMBIGUOUS_WORD_CASES)
+def test_ambiguous_words_stay_unchanged(text: str) -> None:
     assert normalize_numbers(text) == text

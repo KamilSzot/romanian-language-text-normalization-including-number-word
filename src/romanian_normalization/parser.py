@@ -29,6 +29,7 @@ _MILLION_PLURAL = "milioane"
 _ONE_HUNDRED_FORMS = frozenset({"o"})
 _ONE_THOUSAND_FORMS = frozenset({"o"})
 _ONE_MILLION_FORMS = frozenset({"un"})
+_WORD_JOINERS = frozenset({"-"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +77,14 @@ def _match_simple_number(
     while index < len(tokens) and len(words) < max(MAX_SURFACE_WORDS, _COMPOUND_MAX_WORDS):
         token = tokens[index]
         if token.text.isspace():
+            if not words:
+                return None
+            if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
+                break
+            index += 1
+            continue
+
+        if _is_word_joiner(token):
             if not words:
                 return None
             if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
@@ -342,7 +351,8 @@ def _is_word_token(token: Token) -> bool:
 def _can_start_number_span(tokens: Sequence[Token], start_index: int) -> bool:
     previous_words = _collect_previous_word_sequence(tokens, start_index)
     if not previous_words:
-        return True
+        context_token = _previous_context_token(tokens, start_index)
+        return context_token is None or not _is_word_joiner(context_token)
 
     if any(not is_number_component(word) for word in previous_words):
         return True
@@ -367,35 +377,32 @@ def _can_end_number_span(
     start_index: int,
     end_index: int,
 ) -> bool:
-    next_index = _next_significant_index(tokens, end_index)
-    if next_index is None:
-        return True
+    next_word_index = _next_adjacent_word_index(tokens, end_index)
+    if next_word_index is None:
+        next_index = _next_significant_index(tokens, end_index)
+        if next_index is None:
+            return True
+        return not _is_word_joiner(tokens[next_index])
 
-    next_token = tokens[next_index]
-    if not _is_word_token(next_token):
-        return True
-
+    next_token = tokens[next_word_index]
     next_word = normalize_surface(next_token.text)
     if not is_number_component(next_word):
         return True
 
     if next_word == "de":
-        after_de_index = _next_significant_index(tokens, next_index)
+        after_de_index = _next_adjacent_word_index(tokens, next_word_index)
         if after_de_index is None:
             return False
 
         after_de_token = tokens[after_de_index]
-        if not _is_word_token(after_de_token):
-            return False
-
         return not is_number_component(normalize_surface(after_de_token.text))
 
     if next_word == "si":
         if _previous_context_token(tokens, start_index) is None:
             return False
 
-        after_si_index = _next_significant_index(tokens, next_index)
-        if after_si_index is None or not _is_word_token(tokens[after_si_index]):
+        after_si_index = _next_adjacent_word_index(tokens, next_word_index)
+        if after_si_index is None:
             return False
 
         return _match_simple_number(tokens, after_si_index) is not None
@@ -448,3 +455,25 @@ def _next_significant_index(tokens: Sequence[Token], index: int) -> int | None:
 
 def _is_digit_token(token: Token) -> bool:
     return token.text.isdigit()
+
+
+def _is_word_joiner(token: Token) -> bool:
+    return token.text in _WORD_JOINERS
+
+
+def _next_adjacent_word_index(tokens: Sequence[Token], index: int) -> int | None:
+    cursor = index + 1
+
+    while cursor < len(tokens):
+        token = tokens[cursor]
+        if token.text.isspace():
+            cursor += 1
+            continue
+        if _is_word_joiner(token):
+            cursor += 1
+            continue
+        if _is_word_token(token):
+            return cursor
+        return None
+
+    return None
