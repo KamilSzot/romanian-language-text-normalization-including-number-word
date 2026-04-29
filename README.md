@@ -1,31 +1,30 @@
 # Romanian Normalization
 
-Python library for Romanian text normalization in comparison workflows.
+Text normalization library for comparing Romanian texts. It can normalize number words to digits, normalize text for comparison, or run both steps as a single pipeline.
 
-The current release target focuses on number-word normalization:
-- replace recognized Romanian number words and number phrases with Arabic numerals
-- normalize both cardinal and ordinal forms to the same numeric value
-- preserve surrounding punctuation and unrelated text as much as possible
-- stay conservative around malformed or ambiguous input
+## Installation
 
-Supported scope today:
-- simple cardinal and ordinal forms such as `trei`, `prima`, `al treilea`
-- compound cardinals through hierarchical phrases into the millions
-- sentence-level replacement inside ordinary text
-- no-diacritic inputs and common hyphen or spacing variants such as `douazeci-si-unu` and `cel de-al treilea`
-- existing Arabic numerals pass through unchanged
+Install locally in another project:
 
-Known limits:
-- no decimals, fractions, negative numbers, Roman numerals, dates, times, or currency-specific formatting
-- grammar is not repaired after replacement, so normalized output may sound unnatural
-- unsupported or malformed phrases are intentionally left unchanged when the parser cannot match them safely
+```bash
+pip install .
+```
 
-Planning artifacts live here:
-- `design-documents/initial-implementation-plan.md`
-- `design-documents/development-process.md`
-- `kanban/`
+Build a wheel first if you want the same workflow as `../normalizacja-liczebnikow/`:
+
+```bash
+# Windows
+./build.ps1
+
+# Linux/macOS
+./build.sh
+```
 
 ## API
+
+Three functions are exposed:
+
+### `normalize_numbers(text)`
 
 ```python
 from romanian_normalization import normalize_numbers
@@ -37,13 +36,42 @@ normalize_numbers("traseul cel de-al treilea apare in plan")  # "traseul cel 3 a
 normalize_numbers("am notat nouazeci-si-noua exemple")  # "am notat 99 exemple"
 ```
 
-## Internal Packaging
+### `normalize_text(text)`
 
-Install the package locally for internal consumers:
+```python
+from romanian_normalization import normalize_text
 
-```bash
-pip install .
+normalize_text("Sapte mere, doua pere si 12 prune.")  # "sapte mere doua pere si 12 prune"
+normalize_text("Intrebarea, poate, ramane?")  # "intrebarea poate ramane?"
+normalize_text("S-a dus in oras!")  # "s-a dus in oras"
 ```
+
+### `normalize(text)`
+
+```python
+from romanian_normalization import normalize
+
+normalize("Sapte sute douazeci si una de pagini.")  # "721 de pagini"
+normalize("Traseul cel de-al treilea apare in plan!")  # "traseul cel 3 apare in plan"
+```
+
+## What's Supported
+
+- simple cardinal and ordinal forms such as `trei`, `prima`, `al treilea`
+- compound cardinals through hierarchical phrases into the millions
+- sentence-level replacement inside ordinary text
+- no-diacritic inputs and common hyphen or spacing variants such as `douazeci-si-unu` and `cel de-al treilea`
+- Romanian diacritic removal, lowercasing, question-mark retention, internal hyphen preservation, and whitespace normalization for transcription-oriented comparison use cases
+- existing Arabic numerals pass through unchanged
+
+## Limitations
+
+- no decimals, fractions, negative numbers, Roman numerals, dates, times, or currency-specific formatting
+- grammar is not repaired after replacement, so normalized output may sound unnatural
+- unsupported or malformed phrases are intentionally left unchanged when the parser cannot match them safely
+- punctuation that is mostly prosodic in transcripts, such as `.`, `!`, `,`, `:`, and `;`, is normalized away
+
+## Development
 
 Install development dependencies:
 

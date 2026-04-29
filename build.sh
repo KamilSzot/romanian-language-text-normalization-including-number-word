@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if [[ -x ".venv/bin/python" ]]; then
+  python_bin=".venv/bin/python"
+else
+  python_bin="python3"
+fi
+
+"$python_bin" -m build

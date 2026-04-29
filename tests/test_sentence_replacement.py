@@ -69,6 +69,7 @@ EXISTING_DIGIT_CASES = (
 )
 MULTI_SPAN_SENTENCE_CASES = (
     ("unu, doi si trei", "1, 2 si 3"),
+    ("saptezeci si cinci saptezeci si cinci", "75 75"),
     ("am vazut doua sute cinci exemple si trei mii patru erori", "am vazut 205 exemple si 3004 erori"),
     (
         "prima etapa are zece probe, a doua are douazeci si una, iar al treilea lot are o suta trei.",

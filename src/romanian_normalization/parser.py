@@ -70,34 +70,7 @@ def _match_simple_number(
     if not _can_start_number_span(tokens, start_index):
         return None
 
-    words: list[str] = []
-    word_indexes: list[int] = []
-    index = start_index
-
-    while index < len(tokens) and len(words) < max(MAX_SURFACE_WORDS, _COMPOUND_MAX_WORDS):
-        token = tokens[index]
-        if token.text.isspace():
-            if not words:
-                return None
-            if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
-                break
-            index += 1
-            continue
-
-        if _is_word_joiner(token):
-            if not words:
-                return None
-            if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
-                break
-            index += 1
-            continue
-
-        if not _is_word_token(token):
-            break
-
-        words.append(token.text)
-        word_indexes.append(index)
-        index += 1
+    words, word_indexes = _collect_candidate_words(tokens, start_index)
 
     compound_match = _match_compound_number(tokens, start_index, words, word_indexes)
     if compound_match is not None:
@@ -331,7 +304,7 @@ def _build_match(
     value: int,
 ) -> tuple[NumberSpan, int] | None:
     end_index = word_indexes[length - 1]
-    if not _can_end_number_span(tokens, start_index, end_index):
+    if not _can_end_number_span(tokens, start_index, end_index, length):
         return None
 
     return (
@@ -369,13 +342,32 @@ def _can_start_number_span(tokens: Sequence[Token], start_index: int) -> bool:
     if last_word == "de":
         return not prefix or not _is_complete_number_phrase(prefix)
 
-    return False
+    if not _is_complete_number_phrase(previous_words):
+        return False
+
+    current_candidate = _longest_number_candidate(tokens, start_index)
+    if current_candidate is None or current_candidate[0] != len(previous_words):
+        return False
+
+    previous_start_index = _previous_adjacent_word_run_start(tokens, start_index)
+    if previous_start_index is None:
+        return False
+
+    return (
+        _normalized_candidate_words(tokens, start_index, current_candidate[0]) == previous_words
+        and not _has_longer_number_candidate(
+            tokens,
+            previous_start_index,
+            len(previous_words),
+        )
+    )
 
 
 def _can_end_number_span(
     tokens: Sequence[Token],
     start_index: int,
     end_index: int,
+    length: int,
 ) -> bool:
     next_word_index = _next_adjacent_word_index(tokens, end_index)
     if next_word_index is None:
@@ -407,7 +399,116 @@ def _can_end_number_span(
 
         return _match_simple_number(tokens, after_si_index) is not None
 
-    return False
+    if _has_longer_number_candidate(tokens, start_index, length):
+        return False
+
+    next_candidate = _longest_number_candidate(tokens, next_word_index)
+    if next_candidate is None or next_candidate[0] != length:
+        return False
+
+    return _normalized_candidate_words(tokens, start_index, length) == _normalized_candidate_words(
+        tokens,
+        next_word_index,
+        next_candidate[0],
+    )
+
+
+def _collect_candidate_words(
+    tokens: Sequence[Token],
+    start_index: int,
+) -> tuple[list[str], list[int]]:
+    words: list[str] = []
+    word_indexes: list[int] = []
+    index = start_index
+
+    while index < len(tokens) and len(words) < max(MAX_SURFACE_WORDS, _COMPOUND_MAX_WORDS):
+        token = tokens[index]
+        if token.text.isspace():
+            if not words:
+                return [], []
+            if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
+                break
+            index += 1
+            continue
+
+        if _is_word_joiner(token):
+            if not words:
+                return [], []
+            if index + 1 >= len(tokens) or not _is_word_token(tokens[index + 1]):
+                break
+            index += 1
+            continue
+
+        if not _is_word_token(token):
+            break
+
+        words.append(token.text)
+        word_indexes.append(index)
+        index += 1
+
+    return words, word_indexes
+
+
+def _longest_number_candidate(
+    tokens: Sequence[Token],
+    start_index: int,
+) -> tuple[int, int] | None:
+    if not _is_word_token(tokens[start_index]):
+        return None
+
+    words, _ = _collect_candidate_words(tokens, start_index)
+    if not words:
+        return None
+
+    normalized_words = [normalize_surface(word) for word in words]
+
+    for length in range(len(normalized_words), 0, -1):
+        value = _parse_cardinal_words(normalized_words[:length])
+        if value is not None:
+            return length, value
+
+    if (
+        len(normalized_words) >= 4
+        and normalized_words[0] in {"al", "a"}
+        and normalized_words[1] in TENS_VALUES
+        and normalized_words[2] == "si"
+    ):
+        unit_map = (
+            COMPOUND_ORDINAL_UNIT_VALUES_MASC
+            if normalized_words[0] == "al"
+            else COMPOUND_ORDINAL_UNIT_VALUES_FEM
+        )
+        unit_value = unit_map.get(normalized_words[3])
+        if unit_value is not None:
+            return 4, TENS_VALUES[normalized_words[1]] + unit_value
+
+    for length in range(len(words), 0, -1):
+        if length > MAX_SURFACE_WORDS:
+            continue
+        surface = " ".join(words[:length])
+        entry = lookup(surface)
+        if entry is not None:
+            return length, entry.value
+
+    return None
+
+
+def _has_longer_number_candidate(
+    tokens: Sequence[Token],
+    start_index: int,
+    length: int,
+) -> bool:
+    candidate = _longest_number_candidate(tokens, start_index)
+    return candidate is not None and candidate[0] > length
+
+
+def _normalized_candidate_words(
+    tokens: Sequence[Token],
+    start_index: int,
+    length: int,
+) -> tuple[str, ...]:
+    words, _ = _collect_candidate_words(tokens, start_index)
+    return tuple(normalize_surface(word) for word in words[:length])
 
 
 def _collect_previous_word_sequence(tokens: Sequence[Token], start_index: int) -> tuple[str, ...]:
@@ -444,6 +545,20 @@ def _previous_context_token(tokens: Sequence[Token], start_index: int) -> Token 
         if not _is_word_token(token):
             return token
     return None
+
+
+def _previous_adjacent_word_run_start(tokens: Sequence[Token], start_index: int) -> int | None:
+    first_word_index: int | None = None
+
+    for cursor in range(start_index - 1, -1, -1):
+        token = tokens[cursor]
+        if token.text.isspace():
+            continue
+        if not _is_word_token(token):
+            break
+        first_word_index = cursor
+
+    return first_word_index
 
 
 def _next_significant_index(tokens: Sequence[Token], index: int) -> int | None:

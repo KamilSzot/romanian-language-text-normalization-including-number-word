@@ -1,13 +1,22 @@
 from pathlib import Path
 
-from romanian_normalization import normalize_numbers
+from romanian_normalization import normalize, normalize_numbers, normalize_text
 
-README_EXAMPLES = (
+README_NUMBER_EXAMPLES = (
     ("trei", "3"),
     ("al treilea capitol", "3 capitol"),
     ("douazeci si una de pagini", "21 de pagini"),
     ("traseul cel de-al treilea apare in plan", "traseul cel 3 apare in plan"),
     ("am notat nouazeci-si-noua exemple", "am notat 99 exemple"),
+)
+README_TEXT_EXAMPLES = (
+    ("Sapte mere, doua pere si 12 prune.", "sapte mere doua pere si 12 prune"),
+    ("Intrebarea, poate, ramane?", "intrebarea poate ramane?"),
+    ("S-a dus in oras!", "s-a dus in oras"),
+)
+README_PIPELINE_EXAMPLES = (
+    ("Sapte sute douazeci si una de pagini.", "721 de pagini"),
+    ("Traseul cel de-al treilea apare in plan!", "traseul cel 3 apare in plan"),
 )
 
 
@@ -23,6 +32,8 @@ def test_normalize_numbers_leaves_existing_digits_unchanged() -> None:
 
 def test_public_api_is_importable() -> None:
     assert callable(normalize_numbers)
+    assert callable(normalize_text)
+    assert callable(normalize)
 
 
 def test_readme_examples() -> None:
@@ -30,7 +41,17 @@ def test_readme_examples() -> None:
         encoding="utf-8"
     )
 
-    for source, expected in README_EXAMPLES:
+    for source, expected in README_NUMBER_EXAMPLES:
         assert source in readme
         assert expected in readme
         assert normalize_numbers(source) == expected
+
+    for source, expected in README_TEXT_EXAMPLES:
+        assert source in readme
+        assert expected in readme
+        assert normalize_text(source) == expected
+
+    for source, expected in README_PIPELINE_EXAMPLES:
+        assert source in readme
+        assert expected in readme
+        assert normalize(source) == expected
