@@ -1,16 +1,16 @@
-# Romanian Normalization
+# romanian-normalization
 
-Text normalization library for comparing Romanian texts. It can normalize number words to digits, normalize text for comparison, or run both steps as a single pipeline.
+A text normalization library for Romanian comparison workflows. It replaces Romanian number words with digits, normalizes text for comparison, or runs both steps as one pipeline.
 
 ## Installation
 
-Install locally in another project:
+Requires Python 3.13+.
 
 ```bash
 pip install .
 ```
 
-Build a wheel first if you want the same workflow as `../normalizacja-liczebnikow/`:
+Build a distributable package:
 
 ```bash
 # Windows
@@ -22,9 +22,9 @@ Build a wheel first if you want the same workflow as `../normalizacja-liczebniko
 
 ## API
 
-Three functions are exposed:
-
 ### `normalize_numbers(text)`
+
+Replaces Romanian number words with digits inside free text.
 
 ```python
 from romanian_normalization import normalize_numbers
@@ -38,6 +38,8 @@ normalize_numbers("am notat nouazeci-si-noua exemple")  # "am notat 99 exemple"
 
 ### `normalize_text(text)`
 
+Normalizes Romanian text for comparison.
+
 ```python
 from romanian_normalization import normalize_text
 
@@ -48,6 +50,8 @@ normalize_text("S-a dus in oras!")  # "s-a dus in oras"
 
 ### `normalize(text)`
 
+Runs `normalize_numbers()` and then `normalize_text()`.
+
 ```python
 from romanian_normalization import normalize
 
@@ -57,24 +61,20 @@ normalize("Traseul cel de-al treilea apare in plan!")  # "traseul cel 3 apare in
 
 ## What's Supported
 
-- simple cardinal and ordinal forms such as `trei`, `prima`, `al treilea`
-- compound cardinals through hierarchical phrases into the millions
-- sentence-level replacement inside ordinary text
-- no-diacritic inputs and common hyphen or spacing variants such as `douazeci-si-unu` and `cel de-al treilea`
-- Romanian diacritic removal, lowercasing, question-mark retention, internal hyphen preservation, and whitespace normalization for transcription-oriented comparison use cases
+- cardinal, ordinal, and compound number phrases in ordinary text
+- thousands and millions, including common no-diacritic, hyphen, and spacing variants
+- comparison-oriented text normalization: diacritic removal, lowercasing, whitespace cleanup, and question-mark retention
 - existing Arabic numerals pass through unchanged
 
 ## Limitations
 
-- no decimals, fractions, negative numbers, Roman numerals, dates, times, or currency-specific formatting
-- grammar is not repaired after replacement, so normalized output may sound unnatural
-- unsupported or malformed phrases are intentionally left unchanged when the parser cannot match them safely
-- punctuation that is mostly prosodic in transcripts, such as `.`, `!`, `,`, `:`, and `;`, is normalized away
+- no decimals, fractions, negative numbers, dates, times, or currency formatting
+- grammar is not repaired after replacement
+- malformed or ambiguous phrases are left unchanged when they cannot be matched safely
 
 ## Development
 
-Install development dependencies:
-
 ```bash
 pip install .[dev]
+python -m pytest -q
 ```
