@@ -2,12 +2,12 @@
 
 A text normalization library for Romanian comparison workflows. It replaces Romanian number words with digits, normalizes text for comparison, or runs both steps as one pipeline.
 
-## Installation
+## Setup
 
-Requires Python 3.13+.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then sync the project:
 
 ```bash
-pip install .
+uv sync
 ```
 
 Build a distributable package:
@@ -18,6 +18,9 @@ Build a distributable package:
 
 # Linux/macOS
 ./build.sh
+
+# or directly
+uv build
 ```
 
 ## API
@@ -75,6 +78,5 @@ normalize("Traseul cel de-al treilea apare in plan!")  # "traseul cel 3 apare in
 ## Development
 
 ```bash
-pip install .[dev]
-python -m pytest -q
+uv run pytest -q -s
 ```
